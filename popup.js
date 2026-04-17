@@ -17,12 +17,26 @@ document.getElementById('saveBtn').addEventListener('click', () => {
 
 // 동기화 버튼
 document.getElementById('syncBtn').addEventListener('click', () => {
-  status.textContent = '⏳ 동기화 중...';
-  chrome.runtime.sendMessage({ action: 'sync' }, (response) => {
-    if (response.success) {
-      status.textContent = `✅ ${response.count}개 북마크 저장 완료!`;
-    } else {
-      status.textContent = '❌ 오류: ' + response.error;
+  status.textContent = '⏳ 동기화 시작...';
+  // 진행 상황 실시간 수신
+  chrome.runtime.onMessage.addListener(function listener(msg) {
+    if (msg.action === 'progress') {
+      status.textContent = msg.text;
     }
+    if (msg.action === 'done') {
+      chrome.runtime.onMessage.removeListener(listener);
+      status.textContent = msg.success
+        ? `✅ ${msg.count}개 북마크 저장 완료!`
+        : `❌ 오류: ${msg.error}`;
+    }
+  });
+
+  // 동기화 시작 신호만 보냄 (응답 안 기다림)
+  chrome.runtime.sendMessage({ action: 'sync' });
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  chrome.storage.local.remove('savedIds', () => {
+    status.textContent = '🗑️ 초기화 완료! 다시 동기화 하세요.';
   });
 });
