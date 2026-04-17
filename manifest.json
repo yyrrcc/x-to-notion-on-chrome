@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "X to Notion",
+  "version": "1.0",
+  "description": "X 북마크를 노션에 자동 저장",
+  "permissions": ["cookies", "storage", "activeTab"],
+  "host_permissions": [
+    "https://x.com/*",
+    "https://api.notion.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "X to Notion"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

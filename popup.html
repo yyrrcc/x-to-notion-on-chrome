@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body { width: 300px; padding: 20px; font-family: sans-serif; }
+    h2 { font-size: 16px; margin-bottom: 16px; }
+    input { width: 100%; padding: 8px; margin-bottom: 10px;
+            border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+    button { width: 100%; padding: 10px; background: #000; color: #fff;
+             border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+    button:hover { background: #333; }
+    #status { margin-top: 12px; font-size: 13px; color: #555; text-align: center; }
+  </style>
+</head>
+<body>
+  <h2>🔖 X → Notion 북마크 동기화</h2>
+  
+  <input type="text" id="notionKey" placeholder="Notion API Key (secret_...)" />
+  <input type="text" id="dbId" placeholder="Notion Database ID" />
+  <button id="saveBtn">설정 저장</button>
+  <button id="syncBtn" style="margin-top:8px; background:#1d9bf0;">지금 동기화</button>
+  
+  <div id="status"></div>
+  
+  <script src="popup.js"></script>
+</body>
+</html>
