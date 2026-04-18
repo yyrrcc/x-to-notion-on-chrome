@@ -27,14 +27,13 @@ async function syncBookmarks() {
 
     // 3. X 내부 API로 북마크 가져오기
     sendProgress('⏳ 북마크 수집 중... (북마크 수에 따라 시간이 걸릴 수 있어요)');
-    const bookmarks = await fetchXBookmarks(authToken, ct0, sendProgress);
-    sendProgress(`📦 총 ${bookmarks.length}개 북마크 수집 완료. 노션에 저장 중...`);
-
-    // 4. 노션에 저장 (중복 방지 + 병렬 처리)
     // 마지막으로 저장된 order 번호 불러오기
     const { savedIds = [], lastOrder = 0 } = await chrome.storage.local.get(['savedIds', 'lastOrder']);
     const savedSet = new Set(savedIds);
+    const bookmarks = await fetchXBookmarks(authToken, ct0, savedSet, sendProgress);
+    sendProgress(`📦 총 ${bookmarks.length}개 북마크 수집 완료. 노션에 저장 중...`);
 
+    // 4. 노션에 저장 (중복 방지 + 병렬 처리)
     // 저장할 것만 먼저 필터링
     const toSave = bookmarks.filter(t => !savedSet.has(t.tweetId));
     toSave.reverse();
@@ -81,7 +80,7 @@ async function syncBookmarks() {
   }
 }
 
-async function fetchXBookmarks(authToken, ct0, sendProgress) {
+async function fetchXBookmarks(authToken, ct0, savedSet = new Set(), sendProgress) {
   const BEARER = 'AAAAAAAAAAAAAAAAAAAAANRILgAAAAAAnNwIzUejRCOuH5E6I8xnZz4puTs%3D1Zv7ttfk8LF81IUq16cHjhLTvJu4FA33AGWWjCpTnA';
   const HASH = 'REDACTED_HASH'; // F12에서 확인한 해시
 
@@ -140,7 +139,18 @@ async function fetchXBookmarks(authToken, ct0, sendProgress) {
       })
       .filter(t => t.tweetId);
 
-    allTweets = allTweets.concat(tweets);
+    // 이미 저장된 트윗이 나오면 새 것만 추려서 즉시 종료
+    const newTweets = [];
+    let hitSaved = false;
+    for (const tweet of tweets) {
+      if (savedSet.has(tweet.tweetId)) {
+        hitSaved = true;
+        break; // 아는 ID 나오면 중단
+      }
+      newTweets.push(tweet);
+    }
+    allTweets = allTweets.concat(newTweets);
+    if (hitSaved) break; // while 루프도 종료
 
     // 다음 cursor 찾기
     const cursorEntry = entries.find(
