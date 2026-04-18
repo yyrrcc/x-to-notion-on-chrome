@@ -40,10 +40,9 @@ const TAG_RULES = [
 
 function autoTag(text) {
   const t = text.toLowerCase();
-  for (const rule of TAG_RULES) {
-    if (rule.keywords.some(keyword => t.includes(keyword.toLowerCase()))) {
-      return rule.name;
-    }
-  }
-  return '미분류';
+  const matched = TAG_RULES
+    .filter(rule => rule.keywords.some(keyword => t.includes(keyword.toLowerCase())))
+    .map(rule => rule.name);
+
+  return matched.length > 0 ? matched : ['미분류'];
 }

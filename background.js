@@ -208,7 +208,7 @@ async function saveToNotion(tweet, notionKey, dbId) {
           date: dateISO ? { start: dateISO } : null
         },
         'Tag': {
-          multi_select: [{ name: tweet.tag || '미분류' }]
+          multi_select: tweet.tag.map(t => ({ name: t }))
         },
         'Language': {
           select: { name: tweet.lang || '미분류' }
