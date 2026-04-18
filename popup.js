@@ -36,7 +36,7 @@ document.getElementById('syncBtn').addEventListener('click', () => {
 });
 
 document.getElementById('resetBtn').addEventListener('click', () => {
-  chrome.storage.local.remove('savedIds', () => {
+  chrome.storage.local.remove(['savedIds', 'lastOrder'], () => {
     status.textContent = '🗑️ 초기화 완료! 다시 동기화 하세요.';
   });
 });

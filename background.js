@@ -1,3 +1,5 @@
+importScripts('tags.js');
+
 chrome.runtime.onMessage.addListener((message) => {
   if (message.action === 'sync') {
     syncBookmarks(); // 응답 안 기다림, 그냥 실행
@@ -28,34 +30,48 @@ async function syncBookmarks() {
     const bookmarks = await fetchXBookmarks(authToken, ct0, sendProgress);
     sendProgress(`📦 총 ${bookmarks.length}개 북마크 수집 완료. 노션에 저장 중...`);
 
-    // 4. 노션에 저장 (중복 방지 포함)
-    // 이전에 저장한 트윗 ID 목록 불러오기
-    const { savedIds = [] } = await chrome.storage.local.get(['savedIds']);
+    // 4. 노션에 저장 (중복 방지 + 병렬 처리)
+    // 마지막으로 저장된 order 번호 불러오기
+    const { savedIds = [], lastOrder = 0 } = await chrome.storage.local.get(['savedIds', 'lastOrder']);
     const savedSet = new Set(savedIds);
 
-    let count = 0;
+    // 저장할 것만 먼저 필터링
+    const toSave = bookmarks.filter(t => !savedSet.has(t.tweetId));
+    sendProgress(`📦 총 ${bookmarks.length}개 수집 완료. 신규 ${toSave.length}개 저장 시작...`);
+
+    const BATCH_SIZE = 5;
     const newIds = [];
+    let count = 0;
 
-    for (const tweet of bookmarks) {
-      // 이미 저장한 트윗이면 건너뜀
-      if (savedSet.has(tweet.tweetId)) continue;
+    for (let i = 0; i < toSave.length; i += BATCH_SIZE) {
+      const batch = toSave.slice(i, i + BATCH_SIZE);
 
-      await saveToNotion({ ...tweet, tag: autoTag(tweet.text) }, notionKey, dbId);
-      savedSet.add(tweet.tweetId);
-      newIds.push(tweet.tweetId);
-      count++;
+      // 배치 내 5개 동시 저장
+      await Promise.all(
+        batch.map((tweet, j) => {
+          const order = lastOrder + i + j + 1;
+          return saveToNotion(
+            { ...tweet, tag: autoTag(tweet.text), order },
+            notionKey,
+            dbId
+          );
+        })
+      );
 
-      // 10개마다 진행 상황 업데이트
-      if (count % 10 === 0) {
-        sendProgress(`💾 노션 저장 중... ${count}개 완료`);
-      }
+      // 성공한 배치 기록
+      batch.forEach(tweet => {
+        savedSet.add(tweet.tweetId);
+        newIds.push(tweet.tweetId);
+      });
+      count += batch.length;
 
-      await new Promise(r => setTimeout(r, 300));
+      sendProgress(`💾 노션 저장 중... ${count}/${toSave.length}개 완료`);
+      await new Promise(r => setTimeout(r, 200)); // 배치 간 간격
     }
 
     // 새로 저장한 ID들을 storage에 누적 저장
     if (newIds.length > 0) {
-      await chrome.storage.local.set({ savedIds: [...savedIds, ...newIds] });
+      await chrome.storage.local.set({ savedIds: [...savedIds, ...newIds], lastOrder: lastOrder + count });
     }
 
     chrome.runtime.sendMessage({ action: 'done', success: true, count }).catch(() => {});
@@ -108,11 +124,11 @@ async function fetchXBookmarks(authToken, ct0, sendProgress) {
       .map(e => {
         const tweet = e.content?.itemContent?.tweet_results?.result;
         const legacy = tweet?.legacy;
-        const user = tweet?.core?.user_results?.result?.legacy;
+        const user = tweet?.core?.user_results?.result;
         return {
           text: legacy?.full_text || '',
-          author: user?.name || '',
-          username: user?.screen_name || '',
+          author: user?.core?.name || '',
+          username: user?.core?.screen_name || '',
           tweetId: legacy?.id_str || '',
           date: legacy?.created_at || ''
         };
@@ -173,6 +189,9 @@ async function saveToNotion(tweet, notionKey, dbId) {
         'Tag': {
           multi_select: [{ name: tweet.tag || '미분류' }]
         },
+        'BookmarkOrder': {
+          number: tweet.order
+        },
       }
     })
   });
@@ -183,12 +202,4 @@ async function saveToNotion(tweet, notionKey, dbId) {
     console.error('Notion 저장 실패:', JSON.stringify(err));
     throw new Error(`Notion 오류: ${err.message}`);
   }
-}
-
-function autoTag(text) {
-  const t = text.toLowerCase();
-  if (t.includes('주식') || t.includes('연금') || t.includes('etf') || t.includes('코스피') || t.includes('나스닥') || t.includes('kodex') || t.includes('tiger') || t.includes('테슬라')) return '주식';
-  if (t.includes('영어') || t.includes('english') || t.includes('해외') || t.includes('미국') || t.includes('호주') || t.includes('뉴질랜드') || t.includes('캐나다')) return '영어';
-  if (t.includes('코딩') || t.includes('coding') || t.includes('개발') || t.includes('클로드') || t.includes('claude') || t.includes('gpt') || t.includes('gemini') || t.includes('openai')) return '코딩';
-  return '미분류';
 }
