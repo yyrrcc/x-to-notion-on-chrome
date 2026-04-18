@@ -125,12 +125,15 @@ async function fetchXBookmarks(authToken, ct0, sendProgress) {
         const tweet = e.content?.itemContent?.tweet_results?.result;
         const legacy = tweet?.legacy;
         const user = tweet?.core?.user_results?.result;
+        const mediaList = legacy?.entities?.media || legacy?.extended_entities?.media || [];
+        const imageUrl = mediaList.find(m => m.type === 'photo')?.media_url_https || null;
         return {
           text: legacy?.full_text || '',
           author: user?.core?.name || '',
           username: user?.core?.screen_name || '',
           tweetId: legacy?.id_str || '',
-          date: legacy?.created_at || ''
+          date: legacy?.created_at || '',
+          imageUrl: imageUrl,
         };
       })
       .filter(t => t.tweetId);
@@ -174,6 +177,12 @@ async function saveToNotion(tweet, notionKey, dbId) {
       'Notion-Version': '2022-06-28'
     },
     body: JSON.stringify({
+      ...(tweet.imageUrl && {
+        cover: {
+          type: 'external',
+          external: { url: tweet.imageUrl }
+        }
+      }),
       parent: { database_id: dbId },
       properties: {
         'Name': {
