@@ -37,6 +37,7 @@ async function syncBookmarks() {
 
     // 저장할 것만 먼저 필터링
     const toSave = bookmarks.filter(t => !savedSet.has(t.tweetId));
+    toSave.reverse();
     sendProgress(`📦 총 ${bookmarks.length}개 수집 완료. 신규 ${toSave.length}개 저장 시작...`);
 
     const BATCH_SIZE = 5;
