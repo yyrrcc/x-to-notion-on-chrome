@@ -135,6 +135,7 @@ async function fetchXBookmarks(authToken, ct0, sendProgress) {
           tweetId: legacy?.id_str || '',
           date: legacy?.created_at || '',
           imageUrl: imageUrl,
+          lang: legacy?.lang || '',
         };
       })
       .filter(t => t.tweetId);
@@ -198,6 +199,9 @@ async function saveToNotion(tweet, notionKey, dbId) {
         },
         'Tag': {
           multi_select: [{ name: tweet.tag || '미분류' }]
+        },
+        'Language': {
+          select: { name: tweet.lang || '미분류' }
         },
         'BookmarkOrder': {
           number: tweet.order
