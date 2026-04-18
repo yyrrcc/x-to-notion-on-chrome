@@ -37,7 +37,6 @@ async function syncBookmarks() {
     // 저장할 것만 먼저 필터링
     const toSave = bookmarks.filter(t => !savedSet.has(t.tweetId));
     toSave.reverse();
-    sendProgress(`📦 총 ${bookmarks.length}개 수집 완료. 신규 ${toSave.length}개 저장 시작...`);
 
     const BATCH_SIZE = 5;
     const newIds = [];
@@ -140,17 +139,22 @@ async function fetchXBookmarks(authToken, ct0, savedSet = new Set(), sendProgres
       .filter(t => t.tweetId);
 
     // 이미 저장된 트윗이 나오면 새 것만 추려서 즉시 종료
+    const STOP_THRESHOLD = 5; // 아는 ID가 5개 연속으로 나오면 중단
+    let consecutiveSaved = 0;
     const newTweets = [];
-    let hitSaved = false;
     for (const tweet of tweets) {
       if (savedSet.has(tweet.tweetId)) {
-        hitSaved = true;
-        break; // 아는 ID 나오면 중단
+        consecutiveSaved++;
+        if (consecutiveSaved >= STOP_THRESHOLD) {
+          break;
+        }
+      } else {
+        consecutiveSaved = 0; // 아는 ID 나오면 카운트 리셋
+        newTweets.push(tweet);
       }
-      newTweets.push(tweet);
     }
     allTweets = allTweets.concat(newTweets);
-    if (hitSaved) break; // while 루프도 종료
+    if (consecutiveSaved >= STOP_THRESHOLD) break; // while 루프도 종료
 
     // 다음 cursor 찾기
     const cursorEntry = entries.find(
